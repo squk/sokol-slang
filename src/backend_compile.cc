@@ -402,11 +402,27 @@ static bool uses_interlock(const Compiler &compiler) {
     return false;
 }
 
+// Capabilities SPIRV-Cross can express only in Vulkan GLSL. Subgroup arithmetic and vote ops, such
+// as WaveActiveMax and WaveActiveAnyTrue, fail in desktop GLSL with "only supported in Vulkan
+// semantics", though ballot ops pass; any subgroup capability takes the Vulkan path, which is safe
+// because this GLSL feeds reflection only.
 static bool uses_vulkan_glsl_capabilities(const Compiler &compiler) {
     for (auto capability : compiler.get_declared_capabilities())
-        if (capability == spv::CapabilityShaderNonUniform ||
-            capability == spv::CapabilityRuntimeDescriptorArray)
+        switch (capability) {
+        case spv::CapabilityShaderNonUniform:
+        case spv::CapabilityRuntimeDescriptorArray:
+        case spv::CapabilityGroupNonUniform:
+        case spv::CapabilityGroupNonUniformVote:
+        case spv::CapabilityGroupNonUniformArithmetic:
+        case spv::CapabilityGroupNonUniformBallot:
+        case spv::CapabilityGroupNonUniformShuffle:
+        case spv::CapabilityGroupNonUniformShuffleRelative:
+        case spv::CapabilityGroupNonUniformClustered:
+        case spv::CapabilityGroupNonUniformQuad:
             return true;
+        default:
+            break;
+        }
     return false;
 }
 
