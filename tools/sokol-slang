@@ -419,10 +419,36 @@ def main(argv=None):
     compile_programs(args)
 
 
+# Windows status codes for a process that dies before or without printing. A missing DLL stops the
+# process before main runs, so sokol-spirv itself cannot report it.
+WINDOWS_STATUS = {
+    0xC0000135: "a DLL it needs was not found; on Windows the Slang DLLs must sit beside sokol-spirv.exe",
+    0xC0000139: "a DLL it loaded lacks an entry point; the DLL beside it is the wrong version",
+    0xC000007B: "a DLL it loaded is for the wrong architecture",
+    0xC0000005: "it crashed with an access violation",
+    0xC00000FD: "it overflowed its stack",
+    0xC0000409: "it stopped on a stack buffer overrun",
+}
+
+
+def describe_failure(error):
+    """One line naming the failed tool, its exit status and, for a known Windows status, the cause."""
+    tool = Path(str(error.cmd[0] if isinstance(error.cmd, (list, tuple)) else error.cmd)).name
+    code = error.returncode & 0xFFFFFFFF if error.returncode < 0 else error.returncode
+    reason = WINDOWS_STATUS.get(code)
+    status = f"0x{code:08X}" if code > 0xFFFF else str(error.returncode)
+    return f"sokol-slang: {tool} failed with exit status {status}" + (
+        f": {reason}" if reason else ""
+    )
+
+
 if __name__ == "__main__":
     try:
         main()
     except subprocess.CalledProcessError as error:
+        # The tool's own diagnostics are already on stderr; this line covers tools that exit without
+        # printing, such as a missing DLL on Windows.
+        print(describe_failure(error), file=sys.stderr)
         sys.exit(error.returncode if error.returncode > 0 else 1)
     except (KeyError, TypeError, ValueError, OSError) as error:
         sys.exit(f"sokol-slang: {error}")

@@ -142,13 +142,18 @@ else
   core = executable('sokol-spirv', 'src/sokol_spirv.cc', dependencies: core_dependencies,
     cpp_args: core_defines, install_rpath: core_install_rpath,
     install: not meson.is_subproject())
-  # Windows has no rpath: the build tree's sokol-spirv.exe finds the Slang DLLs only beside it, and
-  # without them it exits silently before printing anything.
-  if get_option('compiler_library') and get_option('slang') and host_machine.system() == 'windows'
-    foreach dll : compiler_runtime_files
-      configure_file(input: dll, output: fs.name(dll), copy: true)
-    endforeach
-  endif
+endif
+# Windows has no rpath: the build tree's sokol-spirv.exe finds the Slang DLLs only beside it, and
+# without them it exits before printing anything. The SDK is another subproject, so meson's sandbox
+# rules out configure_file; a copy step runs instead. Consumers add core_runtime to the depends of
+# every target that runs core.
+core_runtime = []
+if not meson.is_cross_build() and get_option('compiler_library') and get_option('slang') and host_machine.system() == 'windows'
+  foreach dll : compiler_runtime_files
+    core_runtime += custom_target('core-runtime-' + fs.name(dll), output: fs.name(dll),
+      command: [python, '-c', 'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])', dll, '@OUTPUT@'],
+      build_by_default: true)
+  endforeach
 endif
 
 if meson.is_subproject()
