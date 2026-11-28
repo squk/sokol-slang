@@ -691,7 +691,10 @@ void SokolGenerator::gen_uniform_block_decl(const gen::GenInput &gen,
                                             const refl::UniformBlock &ub) {
     l("#pragma pack(push,1)\n");
     int offset = 0;
-    l_open("SOKOL_SHDC_ALIGN({}) typedef struct {} {{\n", ub.struct_info.align,
+    // The attribute goes on the struct type. Before `typedef`, GCC applies it to
+    // the typedef name, so under pack(1) the struct keeps alignment 1 and warns
+    // -Wpacked-not-aligned; the generator already pads the size to 16.
+    l_open("typedef struct SOKOL_SHDC_ALIGN({}) {} {{\n", ub.struct_info.align,
            struct_name(ub.name));
     for (const auto &uniform : ub.struct_info.struct_items) {
         if (uniform.offset > offset) {
