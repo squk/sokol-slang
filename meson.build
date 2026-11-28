@@ -74,7 +74,13 @@ endif
 if get_option('compiler_library') and get_option('slang')
   # Deploy the SDK library alongside clients that link program_compiler_dep.
   if host_machine.system() == 'windows'
-    compiler_runtime_files = [slang_sdk_root / 'bin/slang.dll', slang_sdk_root / 'bin/slang-compiler.dll']
+    # slang.dll loads its downstream modules from its own folder: slang-glslang (spirv-opt and
+    # glslang), slang-glsl-module, slang-rt and slang-llvm. Without them it reports "failed to load
+    # downstream compiler 'spirv-opt'".
+    compiler_runtime_files = []
+    foreach dll : ['slang', 'slang-compiler', 'slang-glslang', 'slang-glsl-module', 'slang-rt', 'slang-llvm']
+      compiler_runtime_files += slang_sdk_root / 'bin' / dll + '.dll'
+    endforeach
   else
     sdk_library = host_machine.system() == 'darwin' ? 'libslang.dylib' : 'libslang.so'
     compiler_runtime_files = [run_command(python, '-c', 'import os,sys; print(os.path.realpath(sys.argv[1]))',
