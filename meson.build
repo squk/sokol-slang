@@ -142,6 +142,13 @@ else
   core = executable('sokol-spirv', 'src/sokol_spirv.cc', dependencies: core_dependencies,
     cpp_args: core_defines, install_rpath: core_install_rpath,
     install: not meson.is_subproject())
+  # Windows has no rpath: the build tree's sokol-spirv.exe finds the Slang DLLs only beside it, and
+  # without them it exits silently before printing anything.
+  if get_option('compiler_library') and get_option('slang') and host_machine.system() == 'windows'
+    foreach dll : compiler_runtime_files
+      configure_file(input: dll, output: fs.name(dll), copy: true)
+    endforeach
+  endif
 endif
 
 if meson.is_subproject()
