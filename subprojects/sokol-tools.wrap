@@ -4,3 +4,5 @@ source_url = https://codeload.github.com/floooh/sokol-tools/tar.gz/bbd946cb9cb9d
 source_filename = sokol-tools-bbd946cb9cb9db5c470d45ed402a975706b968f3.tar.gz
 source_hash = 6741734a87b5980d1b73c0f2b297170da63d87ee1c06283bd12c71dd88512ca6
 patch_directory = sokol-tools
+# Puts SOKOL_SHDC_ALIGN on the struct type, which GCC honours under pack(1).
+diff_files = sokol-tools/struct_align.patch
