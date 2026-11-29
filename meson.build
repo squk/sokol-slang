@@ -98,6 +98,14 @@ if get_option('compiler_library') and get_option('slang')
 endif
 core_dependencies = [backend_compiler_dep]
 core_defines = []
+# Consumers key shader caches on the sokol-spirv binary. GNU ld stamps the link time into Windows
+# executables, so every relink of unchanged code would miss every cached shader.
+core_link_args = []
+# A cross build makes sokol-spirv for the build machine.
+core_machine = meson.is_cross_build() ? build_machine : host_machine
+if core_machine.system() == 'windows' and meson.get_compiler('cpp', native: meson.is_cross_build()).get_linker_id().startswith('ld.')
+  core_link_args += ['-Wl,--no-insert-timestamp']
+endif
 if meson.is_cross_build()
   sokol_tools_native_dep = sokol_tools_sp.get_variable('sokol_tools_native_dep')
   tint_native_dep = tint_sp.get_variable('tint_native_dep')
@@ -130,7 +138,7 @@ if meson.is_cross_build()
     core_defines += '-DSOKOL_SLANG_SOURCE_COMPILER=1'
   endif
   core = executable('sokol-spirv', 'src/sokol_spirv.cc', dependencies: core_dependencies,
-    cpp_args: core_defines, native: true, install: false)
+    cpp_args: core_defines, link_args: core_link_args, native: true, install: false)
 else
   backend_test_dep = backend_compiler_dep
   if get_option('compiler_library') and get_option('slang')
@@ -146,7 +154,7 @@ else
       get_option('libdir'))
   endif
   core = executable('sokol-spirv', 'src/sokol_spirv.cc', dependencies: core_dependencies,
-    cpp_args: core_defines, install_rpath: core_install_rpath,
+    cpp_args: core_defines, link_args: core_link_args, install_rpath: core_install_rpath,
     install: not meson.is_subproject())
 endif
 # Windows has no rpath: the build tree's sokol-spirv.exe finds the Slang DLLs only beside it, and
