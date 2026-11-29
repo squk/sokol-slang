@@ -247,6 +247,8 @@ def compile_programs(args):
             command += ["--metal-arg", argument]
         if args.source_output:
             command += ["--source"]
+        if args.bytecode_dir:
+            command += ["--bytecode-dir", args.bytecode_dir]
         if args.reflection:
             command += ["--reflection", report]
         subprocess.run(command, check=True)
@@ -387,6 +389,11 @@ def parse_args(argv=None):
     parser.add_argument("--reflection", type=Path)
     parser.add_argument("--depfile", type=Path)
     parser.add_argument("--emit-spirv-dir", type=Path)
+    parser.add_argument(
+        "--bytecode-dir",
+        type=Path,
+        help="Write bytecode to DIR/<array>.bin; the header then reads it through SOKOL_SLANG_BYTECODE",
+    )
     parser.add_argument(
         "-D",
         "--define",

@@ -112,13 +112,16 @@ int main(int argc, char **argv) {
                        "          --binding STAGE:NAME=SLOT --sample-type NAME=TYPE "
                        "--sampler-type NAME=TYPE\n"
                        "--source: emit native Metal/HLSL source instead of bytecode\n"
-                       "--metal-arg ARG: pass an argument to the Metal compiler (repeatable)\n";
+                       "--metal-arg ARG: pass an argument to the Metal compiler (repeatable)\n"
+                       "--bytecode-dir DIR: write bytecode to DIR/<array>.bin instead of header "
+                       "arrays\n";
                 return 0;
             }
             if (key != "--manifest" && key != "--output" && key != "--reflection" &&
                 key != "--depfile" && key != "--targets" && key != "--inspect" &&
                 key != "--vertex" && key != "--fragment" && key != "--compute" &&
-                key != "--module" && key != "--program" && key != "--source-request")
+                key != "--module" && key != "--program" && key != "--source-request" &&
+                key != "--bytecode-dir")
                 throw std::runtime_error("unknown option: " + key);
             if (++i == argc || !options.emplace(key, argv[i]).second)
                 throw std::runtime_error("missing value or duplicate option: " + key);

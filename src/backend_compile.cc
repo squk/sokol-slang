@@ -584,6 +584,67 @@ class SokolGenerator : public gen::SokolCGenerator {
     }
     std::string internal_program_prefix, public_program_prefix;
 
+    // When set, bytecode goes to files here instead of header arrays (see gen_shader_arrays).
+    std::filesystem::path bytecode_dir;
+
+  protected:
+    // With bytecode_dir set, writes each bytecode blob to <bytecode_dir>/<array>.bin, named like
+    // sokol-shdc's bare output, and defines the array name as SOKOL_SLANG_BYTECODE("<array>.bin",
+    // size). The descriptor code still assigns `bytecode.ptr = <array>`, so the including program
+    // decides where the bytes come from, for example a game package. Shaders without bytecode keep
+    // their source arrays, and no source comment block is written.
+    void gen_shader_arrays(const gen::GenInput &gen) override {
+        if (bytecode_dir.empty()) {
+            gen::SokolCGenerator::gen_shader_arrays(gen);
+            return;
+        }
+        std::filesystem::create_directories(bytecode_dir);
+        l("#if !defined(SOKOL_SLANG_BYTECODE)\n");
+        l("#error \"define SOKOL_SLANG_BYTECODE(file, size) before including this header\"\n");
+        l("#endif\n");
+        for (int slang_idx = 0; slang_idx < Slang::Num; slang_idx++) {
+            const Slang::Enum slang = Slang::from_index(slang_idx);
+            if (!(gen.args.slang & Slang::bit(slang)))
+                continue;
+            for (int snippet_index = 0; snippet_index < (int)gen.inp.snippets.size();
+                 snippet_index++) {
+                const Snippet &snippet = gen.inp.snippets[snippet_index];
+                if (snippet.type != Snippet::VS && snippet.type != Snippet::FS &&
+                    snippet.type != Snippet::CS)
+                    continue;
+                const BytecodeBlob *blob =
+                    gen.bytecode[slang].find_blob_by_snippet_index(snippet_index);
+                if (!blob) {
+                    const SpirvcrossSource *src =
+                        gen.spirvcross[slang].find_source_by_snippet_index(snippet_index);
+                    const std::string array_name = shader_source_array_name(snippet.name, slang);
+                    const size_t len = src->source_code.length() + 1;
+                    gen_shader_array_start(gen, array_name, len, slang);
+                    for (size_t i = 0; i < len; i++) {
+                        if ((i & 15) == 0)
+                            l("    ");
+                        l("{:#04x},", (int)src->source_code[i]);
+                        if ((i & 15) == 15)
+                            l("\n");
+                    }
+                    gen_shader_array_end(gen);
+                    continue;
+                }
+                const std::string array_name = shader_bytecode_array_name(snippet.name, slang);
+                const std::string file_name = array_name + ".bin";
+                std::ofstream out(bytecode_dir / file_name, std::ios::binary | std::ios::trunc);
+                out.write(reinterpret_cast<const char *>(blob->data.data()),
+                          std::streamsize(blob->data.size()));
+                if (!out)
+                    throw std::runtime_error("could not write " +
+                                             (bytecode_dir / file_name).string());
+                // A define needs no backend guard: an unused one costs nothing.
+                l("#define {} SOKOL_SLANG_BYTECODE(\"{}\", {})\n", array_name, file_name,
+                  blob->data.size());
+            }
+        }
+    }
+
   private:
     // Native-only uniform types have no GL upload enum. translate() checks the
     // target before the descriptor uses these members.
@@ -1864,6 +1925,8 @@ GeneratedProgram generate_program(const Manifest &manifest,
                                   const std::map<std::string, std::vector<uint32_t>> *captured,
                                   sokol_slang::ProgramArtifact *artifact) {
     SokolGenerator generator;
+    if (const auto found = options.find("--bytecode-dir"); found != options.end())
+        generator.bytecode_dir = std::filesystem::absolute(found->second);
     Input input;
     input.base_path = manifest.path.string();
     const std::string module = manifest.document["module"];
